@@ -1,0 +1,17 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+fastapi
+uvicorn
+torch>=2.4.0+cpu
+sentence-transformers
+faiss-cpu
+rank_bm25
+pandas
+numpy
+praw
+scikit-learn
+nltk
+python-dotenv
+zstandard
+jsonlines
+requests
+academictorrents

@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Subreddit Finder | AI Recommendation Engine</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d14;
+      --surface: #16161f;
+      --card: #1e1e2e;
+      --border: #2a2a3d;
+      --accent: #ff4500;
+      --accent2: #ff6a36;
+      --purple: #7c6af7;
+      --text: #e8e8f0;
+      --muted: #7a7a9a;
+      --green: #3ecf8e;
+      --gold: #f5a623;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(255,69,0,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(124,106,247,0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 1; }
+
+    /* Header */
+    header {
+      text-align: center;
+      padding: 60px 20px 40px;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      background: rgba(255,69,0,0.1);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,69,0,0.2);
+    }
+    .logo svg { width: 16px; height: 16px; fill: var(--accent); }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 800;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 0%, #a0a0c0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+    .subtitle { font-size: 1rem; color: var(--muted); max-width: 480px; margin: 0 auto 10px; line-height: 1.6; }
+
+    /* Status dot */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 14px;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #555;
+      transition: all 0.3s;
+    }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+    .dot.offline { background: #e74c3c; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      margin: 0 auto 32px;
+      max-width: 420px;
+    }
+    .tab {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Inter', sans-serif;
+    }
+    .tab.active {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 4px 16px rgba(255,69,0,0.3);
+    }
+    .tab:hover:not(.active) { color: var(--text); background: var(--border); }
+
+    /* Search panel */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Input area */
+    .input-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+      transition: border-color 0.3s;
+    }
+    .input-card:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,69,0,0.1); }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 15px;
+      font-family: 'Inter', sans-serif;
+      padding: 13px 16px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,69,0,0.1); }
+    input::placeholder { color: var(--muted); }
+
+    .options-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .option-group { flex: 1; min-width: 120px; }
+
+    .btn {
+      padding: 13px 28px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white;
+      box-shadow: 0 4px 20px rgba(255,69,0,0.3);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(255,69,0,0.45); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Results */
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .results-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .results-count {
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(255,69,0,0.1);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .results-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      animation: slideIn 0.3s ease both;
+    }
+    .result-card:hover {
+      border-color: var(--accent);
+      transform: translateX(4px);
+      box-shadow: -4px 0 0 var(--accent), 0 4px 20px rgba(0,0,0,0.3);
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .rank-badge {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .rank-1 { background: rgba(245,166,35,0.15); color: var(--gold); border: 1px solid rgba(245,166,35,0.3); }
+    .rank-2 { background: rgba(200,200,220,0.1); color: #b0b0c8; border: 1px solid rgba(200,200,220,0.2); }
+    .rank-3 { background: rgba(205,127,50,0.15); color: #cd7f32; border: 1px solid rgba(205,127,50,0.3); }
+    .rank-other { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+    .result-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+      font-weight: 700; color: white;
+    }
+
+    .result-info { flex: 1; min-width: 0; }
+    .result-name a {
+      color: var(--text);
+      text-decoration: none;
+      transition: color 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .result-name a:hover { color: var(--accent); }
+    .result-name span { color: var(--accent); }
+    
+    .result-title {
+      font-size: 13px; color: var(--muted); margin-top: 3px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .ai-diagnostics {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .metric {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      background: rgba(255,255,255,0.03);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      transition: all 0.2s;
+    }
+    .metric:hover { background: rgba(255,69,0,0.05); border-color: rgba(255,69,0,0.3); }
+    .metric .label { color: var(--muted); font-weight: 500; }
+    .metric .val { color: var(--accent); font-weight: 800; font-family: monospace; }
+
+    .result-meta {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0;
+      min-width: 130px;
+    }
+    .learning-badge {
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 800;
+      color: var(--purple);
+      border: 1px solid var(--purple);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 10px;
+      letter-spacing: 0.5px;
+    }
+    .subscribers {
+      font-size: 13px; font-weight: 600; color: var(--green);
+      display: flex; align-items: center; gap: 4px;
+    }
+    .score-bar {
+      width: 60px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+    }
+    .score-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--purple)); border-radius: 2px; transition: width 0.5s ease; }
+
+    /* Empty / Loading / Error states */
+    .state-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 48px 24px;
+      text-align: center;
+    }
+    .state-box .icon { font-size: 40px; margin-bottom: 14px; }
+    .state-box p { color: var(--muted); font-size: 14px; }
+    .state-box h3 { color: var(--text); font-size: 16px; margin-bottom: 6px; }
+
+    .spinner {
+      width: 32px; height: 32px; border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Clicked toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--green); color: #000;
+      padding: 10px 18px; border-radius: 10px;
+      font-size: 13px; font-weight: 600;
+      opacity: 0; transform: translateY(10px);
+      transition: all 0.3s; pointer-events: none; z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    footer {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .search-row { flex-direction: column; }
+      .result-card { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 20 20"><path d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10S15.523 0 10 0zm4.5 11.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm-9 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM10 15c-2.5 0-4-1.5-4-1.5h8S12.5 15 10 15z"/></svg>
+      AI-Powered
+    </div>
+    <h1>Subreddit Recommendation Engine</h1>
+    <p class="subtitle">Find the perfect communities using semantic AI search and keyword matching</p>
+    <div class="status-bar">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Checking server...</span>
+      <span class="learning-badge">✨ Learning Active</span>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('search', this)">🔍 Search</button>
+    <button class="tab" onclick="switchTab('recommend', this)">🎯 Recommend</button>
+  </div>
+
+  <!-- SEARCH PANEL -->
+  <div class="panel active" id="panel-search">
+    <div class="input-card">
+      <label>📝 Your Query — What are you interested in?</label>
+      <div class="search-row">
+        <input type="text" id="searchInput" placeholder='e.g. "machine learning", "cooking recipes", "gaming"...'
+          onkeydown="if(event.key==='Enter') doSearch()" />
+        <button class="btn btn-primary" onclick="doSearch()" id="searchBtn">Search</button>
+      </div>
+      <div class="options-row">
+        <div class="option-group">
+          <label>Results Count</label>
+          <input type="number" id="searchK" value="5" min="1" max="20" />
+        </div>
+        <div class="option-group">
+          <label>User ID (optional)</label>
+          <input type="text" id="userId" placeholder="guest" />
+        </div>
+      </div>
+    </div>
+
+    <div id="searchResults">
+      <div class="state-box">
+        <div class="icon">🔍</div>
+        <h3>Ready to search</h3>
+        <p>Type a topic above and hit <strong>Search</strong> to discover subreddits</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECOMMEND PANEL -->
+  <div class="panel" id="panel-recommend">
+    <div class="input-card">
+      <label>🎯 Input Subreddit Name — find communities similar to it</label>
+      <div class="search-row">
+        <input type="text" id="recommendInput" placeholder='e.g. "python", "gaming", "fitness"...'
+          onkeydown="if(event.key==='Enter') doRecommend()" />
+        <button class="btn btn-primary" onclick="doRecommend()" id="recommendBtn">Find Similar</button>
+      </div>
+      <div class="options-row">
+        <div class="option-group">
+          <label>Results Count</label>
+          <input type="number" id="recommendK" value="5" min="1" max="20" />
+        </div>
+      </div>
+    </div>
+
+    <div id="recommendResults">
+      <div class="state-box">
+        <div class="icon">🎯</div>
+        <h3>Ready to recommend</h3>
+        <p>Enter a subreddit name above to find <strong>similar communities</strong></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>Subreddit Recommendation Engine • Running on localhost:8000</footer>
+
+<script>
+  const API = 'http://localhost:8000';
+
+  // ── Status check ──────────────────────────────────────────────────────────
+  async function checkStatus() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const d = await r.json();
+      document.getElementById('statusDot').className = 'dot online';
+      document.getElementById('statusText').textContent = 'Engine online & ready';
+    } catch {
+      document.getElementById('statusDot').className = 'dot offline';
+      document.getElementById('statusText').textContent = 'Server offline — make sure uvicorn is running';
+    }
+  }
+  checkStatus();
+
+  // ── Tabs ──────────────────────────────────────────────────────────────────
+  function switchTab(name, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('panel-' + name).classList.add('active');
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function formatSubs(n) {
+    if (n >= 1_000_000) return (n/1_000_000).toFixed(1) + 'M';
+    if (n >= 1_000)     return (n/1_000).toFixed(1) + 'K';
+    return n;
+  }
+
+  function getEmoji(name) {
+    const map = {
+      gaming:'🎮', python:'🐍', programming:'💻', coding:'💻', tech:'⚙️',
+      science:'🔬', math:'📐', music:'🎵', art:'🎨', food:'🍔', cooking:'👨‍🍳',
+      fitness:'💪', sports:'⚽', news:'📰', politics:'🏛️', finance:'💰',
+      crypto:'🪙', travel:'✈️', photography:'📸', movies:'🎬', books:'📚',
+      history:'🏛️', space:'🚀', nature:'🌿', animals:'🐾', funny:'😂',
+    };
+    const lower = name.toLowerCase();
+    for (const [k, v] of Object.entries(map)) {
+      if (lower.includes(k)) return v;
+    }
+    return name[0].toUpperCase();
+  }
+
+  function rankClass(i) {
+    return ['rank-1','rank-2','rank-3'][i] || 'rank-other';
+  }
+
+  function renderCards(results, containerId, query='', userId='guest') {
+    const container = document.getElementById(containerId);
+    if (!results.length) {
+      container.innerHTML = `<div class="state-box"><div class="icon">😕</div><h3>No results found</h3><p>Try a different query or subreddit name</p></div>`;
+      return;
+    }
+
+    const maxScore = Math.max(...results.map(r => r.score));
+
+    container.innerHTML = `
+      <div class="results-header">
+        <span class="results-title">📋 AI Breakdown: Results for "${query}"</span>
+        <span class="results-count">${results.length} found</span>
+      </div>
+      <div class="results-list">
+        ${results.map((r, i) => `
+          <div class="result-card" style="animation-delay:${i*60}ms"
+               onclick="clickResult('${query}', '${r.display_name}', '${userId}', this)">
+            <div class="rank-badge ${rankClass(i)}">#${i+1}</div>
+            <div class="result-icon">${getEmoji(r.display_name)}</div>
+            <div class="result-info">
+              <div class="result-name">
+                <a href="https://www.reddit.com/r/${r.display_name}" target="_blank" onclick="event.stopPropagation()">
+                  <span>r/</span>${r.display_name} 🔗
+                </a>
+              </div>
+              <div class="result-title">${r.title || '—'}</div>
+              
+              <!-- AI Diagnostics -->
+              <div class="ai-diagnostics">
+                <div class="metric"><span class="label">🧠 AI Context:</span> <span class="val">${Math.round(r.semantic_score * 100)}%</span></div>
+                <div class="metric"><span class="label">🔍 Keywords:</span> <span class="val">${Math.round(r.keyword_score * 100)}%</span></div>
+                <div class="metric"><span class="label">👥 Popularity:</span> <span class="val">${Math.round(r.engagement_score * 100)}%</span></div>
+              </div>
+            </div>
+            <div class="result-meta">
+              <div class="subscribers">👥 ${formatSubs(r.subscribers)}</div>
+              <div class="score-bar">
+                <div class="score-fill" style="width:${Math.round((r.score/maxScore)*100)}%"></div>
+              </div>
+              <div style="font-size:10px; color:var(--muted); margin-top:4px">Aggregated Score: ${(r.score).toFixed(3)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+  }
+
+  function showLoading(id) {
+    document.getElementById(id).innerHTML = `<div class="state-box"><div class="spinner"></div><h3>Searching...</h3><p>Running semantic + keyword search</p></div>`;
+  }
+
+  function showError(id, msg) {
+    document.getElementById(id).innerHTML = `<div class="state-box"><div class="icon">❌</div><h3>Error</h3><p>${msg}</p></div>`;
+  }
+
+  // ── Search ────────────────────────────────────────────────────────────────
+  async function doSearch() {
+    const q      = document.getElementById('searchInput').value.trim();
+    const k      = document.getElementById('searchK').value || 5;
+    const userId = document.getElementById('userId').value.trim() || 'guest';
+    if (!q) { document.getElementById('searchInput').focus(); return; }
+
+    const btn = document.getElementById('searchBtn');
+    btn.disabled = true; btn.textContent = 'Searching...';
+    showLoading('searchResults');
+
+    try {
+      const res = await fetch(`${API}/search?q=${encodeURIComponent(q)}&k=${k}&user_id=${encodeURIComponent(userId)}`);
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const data = await res.json();
+      renderCards(data, 'searchResults', q, userId);
+    } catch(e) {
+      showError('searchResults', e.message + ' — Is the server running on port 8000?');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Search';
+    }
+  }
+
+  // ── Recommend ─────────────────────────────────────────────────────────────
+  async function doRecommend() {
+    const sub = document.getElementById('recommendInput').value.trim();
+    const k   = document.getElementById('recommendK').value || 5;
+    if (!sub) { document.getElementById('recommendInput').focus(); return; }
+
+    const btn = document.getElementById('recommendBtn');
+    btn.disabled = true; btn.textContent = 'Finding...';
+    showLoading('recommendResults');
+
+    try {
+      const res = await fetch(`${API}/recommend?subreddit=${encodeURIComponent(sub)}&k=${k}`);
+      if (res.status === 404) throw new Error(`r/${sub} not found in the database`);
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const data = await res.json();
+      renderCards(data, 'recommendResults');
+    } catch(e) {
+      showError('recommendResults', e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Find Similar';
+    }
+  }
+
+  // ── Click feedback ────────────────────────────────────────────────────────
+  async function clickResult(query, subreddit, userId, cardEl) {
+    cardEl.style.borderColor = 'var(--green)';
+    setTimeout(() => cardEl.style.borderColor = '', 600);
+
+    showToast(`✅ Feedback recorded for r/${subreddit}`);
+
+    if (!query) return;
+    try {
+      await fetch(`${API}/click`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, subreddit, user_id: userId })
+      });
+    } catch {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+</script>
+</body>
+</html>
